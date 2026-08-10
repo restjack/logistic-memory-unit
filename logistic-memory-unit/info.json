@@ -1,0 +1,15 @@
+{
+  "name": "logistic-memory-unit",
+  "version": "0.1.0",
+  "title": "Logistic Memory Units",
+  "author": "restjack",
+  "description": "Memory Units that sit directly on the logistic network. One item type, unlimited amount, in four variants colour-matched to the vanilla logistic chests: passive provider, storage, buffer and requester. Replaces the memory unit + inserter + chest + wiring build. Works on its own; if you also run Memory Storage or Memory Storage (Continued) it slots in beside them.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.0.12",
+    "? deep-storage-unit",
+    "? deep-storage-unit-continued",
+    "(?) PickerDollies",
+    "! logistic-memory-units"
+  ]
+}

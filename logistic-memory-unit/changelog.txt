@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-08-09
+  Features:
+    - First version. Four Memory Unit variants on the logistic network - passive provider, storage, buffer and requester - each tinted to match the vanilla logistic chest of the same mode.
+    - Contents survive mining: the unit packs into an item carrying its stored contents, as deep-storage-unit does.
+    - Power cost on the Memory Unit's terms: draw scales as (stacks stored) ^ 0.35, using deep-storage-unit's own memory-unit-power-usage setting so one knob covers both mods. Under-powered units stop moving items.
+    - Chest inventory raised from 48 slots to 300, matching the Memory Unit. The visible inventory is the working buffer, and 48 slots was only 480 items for a stack-size-10 item. Existing units recompute their fill level on load.
+    - Added a panel beside the chest window: the real total including deep storage, a plain "reachable by bots / in deep storage" split, power status, and bulk insert/extract buttons.
+    - The stored-count number on the building no longer flashes.
+    - Entity tints softened; icon tints kept stronger so variants stay distinguishable at icon size.
+  Info:
+    - Prototype. Recipe and technology placement are guesses, there is no GUI and no circuit output, and no variant has been tested in play.

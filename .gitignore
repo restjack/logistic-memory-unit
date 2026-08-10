@@ -1,0 +1,2 @@
+# Built zips are release artifacts, and GitHub releases are the place for them.
+releases/*.zip
