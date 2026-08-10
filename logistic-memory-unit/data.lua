@@ -193,6 +193,51 @@ for _, v in pairs(variants) do
 	}
 end
 
+-- A hidden constant combinator per unit, publishing the unit's total to the circuit network.
+--
+-- THIS IS NOT A CONVENIENCE FEATURE. A Factorio mod's `storage` is keyed to its internal mod name, so if
+-- this mod is ever renamed, forked or republished under another name, every unit in every save becomes
+-- an orphan and its stored amount is gone. Memory Storage and Fluid Memory Storage survived exactly that
+-- only because each unit mirrors its total into a combinator - a world entity, readable by the new name.
+-- This is that mirror. Reading it on the circuit network is a welcome side effect, not the reason.
+--
+-- It has to exist before the mod is published: publishing fixes the internal name in every save that
+-- loads it, and after that a rename costs players their contents with no way back.
+local nothing = {
+	filename = "__logistic-memory-unit__/graphics/entity/nothing.png",
+	priority = "extra-high",
+	size = 1,
+}
+
+local combinator_wire_points = {green = {0.25, -0.15}, red = {-0.15, 0.1}}
+combinator_wire_points = {shadow = combinator_wire_points, wire = combinator_wire_points}
+combinator_wire_points = {combinator_wire_points, combinator_wire_points,
+                          combinator_wire_points, combinator_wire_points}
+
+prototypes[#prototypes + 1] = {
+	type = "constant-combinator",
+	name = "logistic-memory-unit-combinator",
+	localised_name = {"entity-name.logistic-memory-unit-combinator"},
+	circuit_wire_connection_points = combinator_wire_points,
+	circuit_wire_max_distance = 9,
+	item_slot_count = 1,
+	collision_box = {{-0.5, -0.5}, {0.5, 0.5}},
+	selection_box = {{-0.5, -0.5}, {0.5, 0.5}},
+	collision_mask = {layers = {}},
+	sprites = nothing,
+	activity_led_sprites = nothing,
+	activity_led_light_offsets = {{0, 0}, {0, 0}, {0, 0}, {0, 0}},
+	icons = unit_icons({r = 1, g = 1, b = 1}),
+	quality_indicator_scale = 0,
+	selection_priority = 51,
+	remove_decoratives = "false",
+	hidden = true,
+	flags = {
+		"placeable-neutral", "not-deconstructable", "not-flammable", "not-upgradable",
+		"not-rotatable", "hide-alt-info", "placeable-off-grid",
+	},
+}
+
 -- One hidden power sink, shared by all four variants. Same construction as deep-storage-unit's: an
 -- electric-energy-interface parked on the unit's tile, whose draw the control script rewrites as the
 -- stored count changes. The unit itself is a container and cannot consume power, which is why this

@@ -14,6 +14,26 @@ require "gui"
 local UPDATE_RATE = 15
 local UPDATE_SLOTS = 4
 
+-- Where the hidden combinator sits relative to the unit. Adoption after a rename finds it by looking
+-- here, so this offset is effectively part of the save format - changing it strands old units.
+local COMBINATOR_SHIFT = {x = 2.25, y = 1.75}
+
+-- Publish the unit's total to the circuit network. Also the only copy of that number outside this mod's
+-- own `storage`, which is what makes the mod survivable across a rename - see data.lua.
+local function update_combinator(unit_data, total)
+	local combinator = unit_data.combinator
+	if not (combinator and combinator.valid) then return end
+	local control = combinator.get_or_create_control_behavior()
+	local section = control.get_section(1)
+	if not section then return end
+	local count = math.min(2147483647, math.floor(total))  -- a circuit signal is a 32-bit int
+	section.set_slot(1, {
+		value = {type = "item", name = unit_data.item, quality = unit_data.quality or "normal"},
+		min = count,
+		max = count,
+	})
+end
+
 -- Power, matching the Memory Unit exactly: draw scales as (stacks stored) ^ 0.35 against the setting
 -- the player already chose for Memory Units, plus a flat base. Deliberately the same table, the same
 -- exponent and the same runtime setting (`memory-unit-power-usage`, owned by deep-storage-unit, which is
@@ -93,6 +113,30 @@ script.on_configuration_changed(function()
 	-- comfortable is computed once from the slot count and cached on the unit, so a change to
 	-- inventory_size leaves every existing unit working to the old figure - a unit built when the chest
 	-- had 48 slots would keep a 48-slot buffer forever in a 300-slot chest. Recompute on load.
+	-- Units built before the combinator existed have none. Give them one, or they would be exactly the
+	-- orphans this whole mechanism is meant to prevent.
+	for _, unit_data in pairs(storage.units) do
+		if unit_data.entity.valid and not (unit_data.combinator and unit_data.combinator.valid) then
+			local e = unit_data.entity
+			local existing = e.surface.find_entity("logistic-memory-unit-combinator",
+				{e.position.x + COMBINATOR_SHIFT.x, e.position.y + COMBINATOR_SHIFT.y})
+			unit_data.combinator = existing or e.surface.create_entity{
+				name = "logistic-memory-unit-combinator",
+				position = {e.position.x + COMBINATOR_SHIFT.x, e.position.y + COMBINATOR_SHIFT.y},
+				force = e.force_index,
+				quality = e.quality,
+			}
+			if unit_data.combinator then
+				unit_data.combinator.operable = false
+				unit_data.combinator.destructible = false
+				if unit_data.item then
+					update_combinator(unit_data, unit_data.count +
+						unit_data.inventory.get_item_count{name = unit_data.item, quality = unit_data.quality})
+				end
+			end
+		end
+	end
+
 	for _, unit_data in pairs(storage.units) do
 		if unit_data.entity.valid and unit_data.stack_size then
 			unit_data.comfortable = math.floor(
@@ -129,6 +173,7 @@ local function update_unit(unit_data, unit_number, force)
 	local entity = unit_data.entity
 	if not entity.valid then
 		if unit_data.powersource and unit_data.powersource.valid then unit_data.powersource.destroy() end
+		if unit_data.combinator and unit_data.combinator.valid then unit_data.combinator.destroy() end
 		storage.units[unit_number] = nil
 		return
 	end
@@ -164,6 +209,7 @@ local function update_unit(unit_data, unit_number, force)
 	end
 
 	update_power_usage(unit_data, unit_data.count + held)
+	update_combinator(unit_data, unit_data.count + held)
 
 	-- Update one persistent render object rather than drawing a fresh short-lived one every pass. The
 	-- first version used time_to_live, which made the number visibly flash on the building as each copy
@@ -215,11 +261,23 @@ local function on_created(event)
 	}
 	if powersource then powersource.destructible = false end
 
+	local combinator = entity.surface.create_entity{
+		name = "logistic-memory-unit-combinator",
+		position = {entity.position.x + COMBINATOR_SHIFT.x, entity.position.y + COMBINATOR_SHIFT.y},
+		force = entity.force_index,
+		quality = entity.quality,
+	}
+	if combinator then
+		combinator.operable = false
+		combinator.destructible = false
+	end
+
 	local inventory = entity.get_inventory(defines.inventory.chest)
 	local unit_data = {
 		entity = entity,
 		inventory = inventory,
 		powersource = powersource,
+		combinator = combinator,
 		count = 0,
 		comfortable_fraction = variant.comfortable_fraction,
 		lag_id = math.random(0, UPDATE_SLOTS - 1),
@@ -285,6 +343,7 @@ local function on_destroyed(event)
 	if not unit_data then return end
 	storage.units[entity.unit_number] = nil
 	if unit_data.powersource and unit_data.powersource.valid then unit_data.powersource.destroy() end
+	if unit_data.combinator and unit_data.combinator.valid then unit_data.combinator.destroy() end
 
 	local buffer = event.buffer
 	if buffer and unit_data.item and unit_data.count > 0 then

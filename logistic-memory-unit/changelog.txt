@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-08-10
+  Features:
+    - Each unit now publishes its stored total to the circuit network through a hidden constant combinator, the same way Memory Storage does. Wire a unit to read what is in it.
+    - Stands alone. The mod no longer requires Memory Storage: it carries its own copy of the artwork (notnotmelon's, MIT, see LICENSE) and builds from vanilla ingredients, so it works with Memory Storage, with Memory Storage (Continued), or with neither. It previously hard-depended on the original mod by name, which made it unusable alongside the fork.
+  Info:
+    - The circuit output is also insurance. A mod's saved data is keyed to its internal mod name, so a rename would otherwise orphan every unit and lose its contents; the combinator is a second copy of the total that lives in the world rather than in mod data.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-08-09
   Features:
