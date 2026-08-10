@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.1
+Date: 2026-08-10
+  Graphics:
+    - Added the mod thumbnail. The portal takes a mod's picture from thumbnail.png inside the zip, and there was none, so the page showed an empty frame. It carries a band of the four variant colours so the colour-coding is visible before you open the page.
+---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-08-10
   Features:
