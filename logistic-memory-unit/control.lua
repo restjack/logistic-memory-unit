@@ -141,6 +141,13 @@ script.on_configuration_changed(function()
 		if unit_data.entity.valid and unit_data.stack_size then
 			unit_data.comfortable = math.floor(
 				unit_data.stack_size * #unit_data.inventory * unit_data.comfortable_fraction)
+			-- Backfill the logistic storage filter on storage units built before it was set. One saved
+			-- without it keeps catching foreign items it cannot hold, and every rejected delivery retries
+			-- forever - which is how a base can quietly degrade to single-digit UPS over a long session.
+			-- set_filter is not yet defined here, so set the filter inline. See its comment for why.
+			if unit_data.item and unit_data.entity.prototype.logistic_mode == "storage" then
+				unit_data.entity.storage_filter = {name = unit_data.item, quality = unit_data.quality}
+			end
 		end
 	end
 end)
@@ -150,6 +157,16 @@ local function set_filter(unit_data)
 	local filter = {name = unit_data.item, quality = unit_data.quality}
 	for i = 1, #inventory do
 		inventory.set_filter(i, filter)
+	end
+	-- A storage unit must also set its logistic storage filter, not just the inventory slots above.
+	-- Without it the network sees a storage chest with no filter - a catch-all - and keeps routing
+	-- foreign items here; the slot filters then reject every such delivery, so the bot bounces and the
+	-- network retries it, tick after tick. The cost lands in the engine's entity update rather than in
+	-- script time, so it hides from the usual mod profiling. Only storage containers carry this filter,
+	-- hence the mode check.
+	local entity = unit_data.entity
+	if entity.valid and entity.prototype.logistic_mode == "storage" then
+		entity.storage_filter = filter
 	end
 end
 
