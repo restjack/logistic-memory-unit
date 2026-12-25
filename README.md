@@ -1,9 +1,9 @@
 # Logistic Memory Units
 
-**Our own mod — not a fork, not published.** Four Memory Unit variants that sit directly on the logistic
+**Our own mod — not a fork.** Four Memory Unit variants that sit directly on the logistic
 network, colour-matched to the vanilla logistic chests.
 
-Current version: **0.1.0**. Portal: not published. GitHub: not created yet.
+Current version: **0.2.2**.
 
 | Variant | Colour | Visible inventory kept at | For |
 |---|---|---|---|

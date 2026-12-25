@@ -293,4 +293,16 @@ prototypes[#prototypes + 1] = {
 	},
 }
 
+-- The arrows on the panel's insert and extract buttons. Memory Storage defines the same two as "bulk-insert"
+-- and "bulk-extract"; using those names here crashed the panel for everyone without that mod.
+for _, action in pairs{"insert", "extract"} do
+	prototypes[#prototypes + 1] = {
+		type = "sprite",
+		name = "lmu-bulk-" .. action,
+		filename = "__logistic-memory-unit__/graphics/icon/bulk-" .. action .. ".png",
+		size = {100, 100},
+		flags = {"gui-icon"},
+	}
+end
+
 data:extend(prototypes)

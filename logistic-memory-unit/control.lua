@@ -10,6 +10,7 @@
 -- bots always have somewhere to put things.
 
 require "gui"
+local filters = require "filters"
 
 local UPDATE_RATE = 15
 local UPDATE_SLOTS = 4
@@ -36,8 +37,8 @@ end
 
 -- Power, matching the Memory Unit exactly: draw scales as (stacks stored) ^ 0.35 against the setting
 -- the player already chose for Memory Units, plus a flat base. Deliberately the same table, the same
--- exponent and the same runtime setting (`memory-unit-power-usage`, owned by deep-storage-unit, which is
--- a hard dependency) - a logistic variant that hoards for free would be strictly better than the mod it
+-- exponent and the same runtime setting (`memory-unit-power-usage`, owned by deep-storage-unit;
+-- without that mod the setting does not exist and its default, 300kW, applies) - a logistic variant that hoards for free would be strictly better than the mod it
 -- is built from, and the escalating power cost of hoarding is the whole point of a Memory Unit.
 local POWER_USAGES = {
 	["0W"] = 0,
@@ -107,8 +108,47 @@ end
 
 script.on_init(setup)
 
-script.on_configuration_changed(function()
+-- A mod change can rename or remove the item a unit holds, or its quality. Every call that names a missing
+-- prototype is an error, so without this the save stops working. A removed item is gone from vanilla chests
+-- as well; the unit goes back to having no item. A removed quality falls back to normal, as the engine does.
+local function follow_migrations(unit_data, migrations)
+	if not unit_data.item then return end
+	local new_name = migrations.item and migrations.item[unit_data.item]
+	if new_name and new_name ~= "" then unit_data.item = new_name end
+	local new_quality = migrations.quality and migrations.quality[unit_data.quality]
+	if new_quality and new_quality ~= "" then unit_data.quality = new_quality end
+	if not prototypes.quality[unit_data.quality or "normal"] then unit_data.quality = "normal" end
+
+	local prototype = prototypes.item[unit_data.item]
+	if prototype then
+		unit_data.stack_size = prototype.stack_size
+		return
+	end
+
+	log("Item " .. unit_data.item .. " no longer exists, so a logistic memory unit lost " .. unit_data.count)
+	unit_data.item = nil
+	unit_data.quality = nil
+	unit_data.stack_size = nil
+	unit_data.comfortable = nil
+	unit_data.count = 0
+	local text = unit_data.text and rendering.get_object_by_id(unit_data.text)
+	if text then text.destroy() end
+	unit_data.text = nil
+	for i = 1, #unit_data.inventory do
+		unit_data.inventory.set_filter(i, nil)
+	end
+	if unit_data.combinator and unit_data.combinator.valid then
+		local section = unit_data.combinator.get_or_create_control_behavior().get_section(1)
+		if section then section.clear_slot(1) end
+	end
+end
+
+script.on_configuration_changed(function(event)
 	setup()
+
+	for _, unit_data in pairs(storage.units) do
+		if unit_data.entity.valid then follow_migrations(unit_data, event.migrations or {}) end
+	end
 
 	-- comfortable is computed once from the slot count and cached on the unit, so a change to
 	-- inventory_size leaves every existing unit working to the old figure - a unit built when the chest
@@ -141,34 +181,12 @@ script.on_configuration_changed(function()
 		if unit_data.entity.valid and unit_data.stack_size then
 			unit_data.comfortable = math.floor(
 				unit_data.stack_size * #unit_data.inventory * unit_data.comfortable_fraction)
-			-- Backfill the logistic storage filter on storage units built before it was set. One saved
-			-- without it keeps catching foreign items it cannot hold, and every rejected delivery retries
-			-- forever - which is how a base can quietly degrade to single-digit UPS over a long session.
-			-- set_filter is not yet defined here, so set the filter inline. See its comment for why.
-			if unit_data.item and unit_data.entity.prototype.logistic_mode == "storage" then
-				unit_data.entity.storage_filter = {name = unit_data.item, quality = unit_data.quality}
-			end
+			-- Units saved by 0.2.1 or older have no storage filter, and units whose item was chosen with the
+			-- insert button have no slot filters either.
+			filters.set_filters(unit_data)
 		end
 	end
 end)
-
-local function set_filter(unit_data)
-	local inventory = unit_data.inventory
-	local filter = {name = unit_data.item, quality = unit_data.quality}
-	for i = 1, #inventory do
-		inventory.set_filter(i, filter)
-	end
-	-- A storage unit must also set its logistic storage filter, not just the inventory slots above.
-	-- Without it the network sees a storage chest with no filter - a catch-all - and keeps routing
-	-- foreign items here; the slot filters then reject every such delivery, so the bot bounces and the
-	-- network retries it, tick after tick. The cost lands in the engine's entity update rather than in
-	-- script time, so it hides from the usual mod profiling. Only storage containers carry this filter,
-	-- hence the mode check.
-	local entity = unit_data.entity
-	if entity.valid and entity.prototype.logistic_mode == "storage" then
-		entity.storage_filter = filter
-	end
-end
 
 local function detect_item(unit_data)
 	for _, stack in pairs(unit_data.inventory.get_contents()) do
@@ -179,7 +197,7 @@ local function detect_item(unit_data)
 			unit_data.stack_size = prototype.stack_size
 			unit_data.comfortable =
 				math.floor(unit_data.stack_size * #unit_data.inventory * unit_data.comfortable_fraction)
-			set_filter(unit_data)
+			filters.set_filters(unit_data)
 			return true
 		end
 	end
@@ -203,6 +221,8 @@ local function update_unit(unit_data, unit_number, force)
 		}
 		if unit_data.powersource then unit_data.powersource.destructible = false end
 	end
+
+	if unit_data.item then filters.set_storage_filter(unit_data) end
 
 	if not force and not has_power(unit_data) then return end
 
@@ -310,12 +330,12 @@ local function on_created(event)
 
 	if tags and tags.name and prototypes.item[tags.name] then
 		unit_data.item = tags.name
-		unit_data.quality = tags.quality or "normal"
+		unit_data.quality = tags.quality and prototypes.quality[tags.quality] and tags.quality or "normal"
 		unit_data.count = tags.count or 0
 		unit_data.stack_size = prototypes.item[tags.name].stack_size
 		unit_data.comfortable =
 			math.floor(unit_data.stack_size * #inventory * variant.comfortable_fraction)
-		set_filter(unit_data)
+		filters.set_filters(unit_data)
 		-- force: a unit placed from a packed item must fill its visible inventory immediately, before its
 		-- powersource has had a tick to charge, or it would sit empty until the buffer fills.
 		update_unit(unit_data, entity.unit_number, true)

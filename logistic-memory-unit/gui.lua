@@ -8,6 +8,8 @@
 -- So this shows the real total, and restores deep-storage-unit's bulk insert/extract buttons - the other
 -- thing that was missing, and the reason filling one by hand was so tedious.
 
+local filters = require "filters"
+
 local VARIANTS = {
 	["logistic-memory-unit-passive-provider"] = true,
 	["logistic-memory-unit-storage"] = true,
@@ -122,12 +124,12 @@ script.on_event(defines.events.on_gui_opened, function(event)
 	local io_flow = flow.add{type = "flow", name = "io_flow", direction = "horizontal"}
 	local insert = io_flow.add{
 		type = "sprite-button", name = "lmu_bulk_insert", style = "inventory_slot",
-		sprite = "bulk-insert", tooltip = {"gui-logistic-memory-unit.bulk-insert"},
+		sprite = "lmu-bulk-insert", tooltip = {"gui-logistic-memory-unit.bulk-insert"},
 	}
 	insert.tags = {unit_number = entity.unit_number}
 	local extract = io_flow.add{
 		type = "sprite-button", name = "lmu_bulk_extract", style = "inventory_slot",
-		sprite = "bulk-extract", tooltip = {"gui-logistic-memory-unit.bulk-extract"},
+		sprite = "lmu-bulk-extract", tooltip = {"gui-logistic-memory-unit.bulk-extract"},
 	}
 	extract.tags = {unit_number = entity.unit_number}
 
@@ -182,6 +184,7 @@ local function bulk_io(event, element)
 		unit_data.stack_size = stack.prototype.stack_size
 		unit_data.comfortable =
 			math.floor(unit_data.stack_size * #unit_data.inventory * unit_data.comfortable_fraction)
+		filters.set_filters(unit_data)
 	end
 
 	local quality = unit_data.quality

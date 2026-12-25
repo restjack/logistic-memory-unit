@@ -1,8 +1,11 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.2
-Date: 2026-11-29
+Date: 2026-12-24
   Bugfixes:
-    - Storage variants now set their logistic storage filter to the stored item, not only their inventory slot filters. Without it the network saw an unfiltered storage chest, treated it as a catch-all, and routed foreign items to it; the slot filters then rejected everything that was not the stored item, and each rejected delivery was re-routed the next tick. With enough foreign items in flight this becomes a per-tick storm of failed insertions that lands in the engine's entity-update time rather than in script time, so it stays invisible to the usual mod profiling - a base can quietly drift to single-digit UPS over a long unattended session. Existing storage units have the filter backfilled on load.
+    - Fixed a crash when opening a unit without Memory Storage installed: Unknown sprite "bulk-insert". The two button pictures came from that mod; this mod now carries its own.
+    - Storage units now set their logistic storage filter to the stored item, not only their inventory slot filters. Without it robots kept bringing items that the unit then refused, over and over, which could slow a large base down badly. Existing units get the filter when the save loads, and it is put back if it is changed. (by kubiq)
+    - A unit whose item was chosen with the insert button now gets its filters too.
+    - Fixed a crash when loading a save after the item stored in a unit was removed by a mod change. The unit becomes empty. A renamed item is followed.
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.1
 Date: 2026-08-10

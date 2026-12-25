@@ -28,7 +28,9 @@ Picco), MIT licensed: https://github.com/notnotmelon/deep-storage-unit
 The graphics in graphics/entity, graphics/icon and graphics/technology are HIS
 WORK, copied from that mod and redistributed here under the MIT license, which
 permits it provided his copyright notice travels with them - hence the copy of
-his license alongside this one, and this paragraph.
+his license alongside this one, and this paragraph. That includes the button
+arrows, graphics/icon/bulk-insert.png and bulk-extract.png (insert.png and
+extract.png in his mod).
 
 Copying rather than referencing them by path is deliberate: a path reference
 (`__deep-storage-unit__/...`) forces a hard dependency on that exact internal
